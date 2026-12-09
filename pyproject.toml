@@ -1,0 +1,33 @@
+[project]
+name = "bumblebee"
+version = "0.1.0"
+description = "Talk like Bumblebee: speech stitched from radio snippets"
+readme = "README.md"
+authors = [
+    { name = "akdeb", email = "deb2@illinois.edu" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "demucs>=4.0.1",
+    "dizione",
+    "kokoro>=0.9.4",
+    "numpy>=2.4.6",
+    "onnxruntime>=1.32.0",
+    "pedalboard>=0.9.26",
+    "ptts>=0.8.3",
+    "pyarrow>=26.0.1",
+    "sentence-transformers>=5.7.0",
+    "sounddevice>=0.5.6",
+    "soundfile>=0.14.0",
+    "whisperx>=3.8.6",
+]
+
+[project.scripts]
+bee = "bumblebee.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.10.0,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+dizione = { git = "https://github.com/n4ze3m/dizione" }
