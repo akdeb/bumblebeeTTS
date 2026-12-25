@@ -68,7 +68,11 @@ class Index:
     def _quality(self, first: int, n: int) -> float | None:
         """Higher is better; None if any word looks mis-aligned."""
         rows = range(first, first + n)
-        if any(not MIN_DUR <= self.end[r] - self.start[r] <= MAX_DUR for r in rows):
+        # Too long means mis-aligned. Too short only matters for a lone word: inside a phrase,
+        # quick words like "a" or "and" (20-60 ms) are normal and the audio runs on regardless.
+        if any(self.end[r] - self.start[r] > MAX_DUR for r in rows):
+            return None
+        if n == 1 and self.end[first] - self.start[first] < MIN_DUR:
             return None
         before, after = self._gaps(first, first + n - 1)
         # A cut lands cleanly when there's a breath of silence on both sides.

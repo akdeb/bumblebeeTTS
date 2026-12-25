@@ -73,7 +73,7 @@ def _join(a: np.ndarray, b: np.ndarray, ms: float = 15) -> np.ndarray:
 
 
 def render(clips: list[Clip], seed: int | None = None, fx: bool = True, static: float = 0.0,
-           engine: str = "phonon") -> np.ndarray:
+           engine: str = "static") -> np.ndarray:
     """`static` is the chance of a dial-spin at a cut that isn't a punctuation pause.
     0 keeps words flowing; 1 retunes at every cut."""
     rng = random.Random(seed)

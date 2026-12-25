@@ -44,7 +44,7 @@ def cmd_say(a):
     seed = a.seed if a.seed is not None else random.randrange(1 << 30)
     clips = Index().plan(a.text, random.Random(seed), prefer=a.prefer)
     for c in clips:
-        where = f"{c.title[:45]} @ {c.start:.1f}s" if c.kind == "db" else "fallback tts"
+        where = f"{c.title[:45]} @ {c.start:.1f}s" if c.kind == "db" else f"fallback ({a.tts})"
         print(f"  [{c.kind:3}] {c.text:<32} {where}")
     real = sum(len(c.words) for c in clips if c.kind == "db")
     total = sum(len(c.words) for c in clips)
@@ -61,7 +61,38 @@ def cmd_say(a):
 def cmd_chat(a):
     from .chat import chat
 
-    chat(a.model, a.port, a.prefer, a.tts, a.static, a.plan, voice=not a.text, phrases=not a.free)
+    if a.decode is not None and a.port == 8765:
+        a.port = 8766  # don't reuse a plain mlx_lm.server
+    chat(a.model, a.port, a.prefer, a.tts, a.static, a.plan, voice=not a.text, phrases=a.rewrite,
+         adapter=a.adapter, decode=a.decode)
+
+
+def cmd_face(a):
+    from .face import serve
+
+    serve(a.model, a.port, a.tts, a.http_port, a.open)
+
+
+def cmd_finetune(a):
+    from . import finetune as F
+
+    if a.step == "data":
+        F.make_data(a.prompts, a.drafts, a.workers)
+    elif a.step == "batches":
+        F.make_batches()
+    elif a.step == "check":
+        F.check(a.file)
+    elif a.step == "collect":
+        F.collect()
+    elif a.step == "corpus":
+        F.make_corpus_data()
+    elif a.step == "train":
+        if a.file == "corpus":  # bee finetune train corpus: train on the recorded line-reply pairs
+            F.train(a.iters, data=F.FT / "corpus", adapter=F.FT / "adapters-corpus")
+        else:
+            F.train(a.iters)
+    else:
+        F.evaluate()
 
 
 def main():
@@ -99,8 +130,9 @@ def main():
                    help="chance of static at each cut (0 = only at punctuation, 1 = every cut)")
     s.add_argument("--prefer", default="speech", choices=["speech", "song", "any"],
                    help="speech: radio first, songs fill gaps (default); song: songs first; any: no preference")
-    s.add_argument("--tts", default="phonon", choices=["phonon", "tinyvoca", "kokoro"],
-                   help="fallback voice engine for words not in the index")
+    s.add_argument("--tts", default="radio", choices=["static", "radio", "phonon", "tinyvoca", "kokoro"],
+                   help="for words no recording has: radio = a cloned 1940s announcer voice (default), "
+                        "static = a burst of dial-tuning noise, or another synthetic voice")
     s.add_argument("--play", action="store_true")
     s.add_argument("--no-fx", action="store_true", help="skip the car-radio filter")
     s.add_argument("--dry-run", action="store_true", help="print the plan only")
@@ -110,12 +142,36 @@ def main():
     s.add_argument("--model", default="mlx-community/Qwen3.5-4B-MLX-4bit", help="any mlx-lm chat model")
     s.add_argument("--port", type=int, default=8765, help="mlx_lm.server port; reused if already running")
     s.add_argument("--prefer", default="speech", choices=["speech", "song", "any"])
-    s.add_argument("--tts", default="phonon", choices=["phonon", "tinyvoca", "kokoro"])
+    s.add_argument("--tts", default="radio", choices=["static", "radio", "phonon", "tinyvoca", "kokoro"])
     s.add_argument("--static", type=float, default=0.0)
     s.add_argument("--plan", action="store_true", help="print which clips each reply used")
     s.add_argument("--text", action="store_true", help="type instead of speaking")
-    s.add_argument("--free", action="store_true", help="don't offer the LLM recorded phrases")
+    s.add_argument("--rewrite", action="store_true",
+                   help="let the LLM rework its reply into recorded lines (longer clips, but can drift in meaning)")
+    s.add_argument("--adapter", help="LoRA adapter from `bee finetune train` (e.g. data/ft/adapters)")
+    s.add_argument("--decode", type=float, nargs="?", const=3.0, metavar="PENALTY",
+                   help="phrase decoder: only recorded words, and starting a new clip costs PENALTY "
+                        "(default 3; higher = longer phrases, less sense). Runs on port 8766")
     s.set_defaults(fn=cmd_chat)
+
+    s = sub.add_parser("face", help="open a local web UI with an animated radio face")
+    s.add_argument("--open", action="store_true", help="launch the page in the default browser")
+    s.add_argument("--http-port", type=int, default=8848, help="browser UI port")
+    s.add_argument("--port", type=int, default=8765, help="local mlx_lm.server port")
+    s.add_argument("--model", default="mlx-community/Qwen3.5-4B-MLX-4bit")
+    s.add_argument("--tts", default="radio", choices=["static", "radio", "phonon", "tinyvoca", "kokoro"])
+    s.set_defaults(fn=cmd_face)
+
+    s = sub.add_parser("finetune", help="teach the local LLM to talk in recorded phrases (LoRA)")
+    s.add_argument("step", choices=["data", "batches", "check", "collect", "corpus", "train", "eval"],
+                   help="data: local LLM teacher | batches/check/collect: an assistant writes the replies | "
+                        "corpus: reply pairs from the recordings themselves")
+    s.add_argument("file", nargs="?", help="check: jsonl of {id, reply}; train: 'corpus' to train on recorded line-reply pairs")
+    s.add_argument("--prompts", type=int, default=900, help="data: things-people-say to generate")
+    s.add_argument("--drafts", type=int, default=2, help="data: max replies drafted per prompt")
+    s.add_argument("--workers", type=int, default=2, help="data: parallel requests to the LLM server")
+    s.add_argument("--iters", type=int, help="train: iterations (default about three epochs)")
+    s.set_defaults(fn=cmd_finetune)
 
     a = p.parse_args()
     a.fn(a)

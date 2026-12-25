@@ -1,0 +1,63 @@
+:root { color-scheme:dark; --gold:#ffca36; --pad:clamp(18px,3vw,40px) }
+* { box-sizing:border-box }
+body { margin:0; color:#f6f6f6; font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:#edf1f6;
+  height:100vh;height:100dvh;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;
+  padding:max(env(safe-area-inset-top),var(--pad)) var(--pad) max(env(safe-area-inset-bottom),var(--pad)) }
+header,footer,#controls,button,form,h1 {display:flex;align-items:center}
+header,footer {gap:10px;z-index:1}
+h1 {color:#182230;margin:0 auto 0 0;font-size:clamp(19px,2vw,24px);font-style:italic;letter-spacing:-.9px;font-weight:800;gap:9px}
+h1 img {width:1.55em}
+main {min-height:0;position:relative}
+canvas {position:absolute;inset:-5% 0;width:100%;height:110%;touch-action:none;cursor:grab;outline:none}
+canvas.held {cursor:grabbing}
+footer,#controls,button {justify-content:center}
+footer {position:relative;height:58px}
+#controls {gap:14px}
+button {border:1px solid #ffffff21;height:52px;width:52px;padding:0;border-radius:32px;
+  cursor:pointer;background:#263446e6;color:inherit;transition:background .16s,transform .16s;
+  font:inherit;flex:none;-webkit-tap-highlight-color:transparent}
+header button {width:44px;height:44px;background:#263446e6}
+button:hover {background:#182230;transform:translateY(-1px)}
+button:active {transform:scale(.96)}
+button:focus-visible {outline:2px solid white;outline-offset:4px}
+button:disabled {opacity:.4;cursor:default}
+svg {width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+header svg {width:20px}
+[hidden],.off,.switched .on,.stop,.active .mic {display:none}
+.switched .off,.active .stop {display:block}
+#talk,button[type=submit] {background:var(--gold);color:#13130f;border:none}
+#talk {width:auto;height:58px;gap:10px;font-weight:650;letter-spacing:-.25px;
+  padding:0 27px;box-shadow:0 4px 16px #1e293b24}
+#talk:hover,button[type=submit]:hover {background:#ffdc6e}
+#caption {position:absolute;bottom:6px;left:50%;transform:translateX(-50%);
+  font-size:clamp(15px,1.4vw,19px);line-height:1.4;letter-spacing:-.2px;text-align:center;
+  width:max-content;max-width:min(100%,640px);max-height:40%;overflow:auto;
+  border-radius:15px;background:#08090ce6;padding:8px 16px;overflow-wrap:anywhere}
+#caption:empty {display:none}
+form {gap:8px;background:#222326;border:1px solid #ffffff26;border-radius:32px;padding:5px;width:min(480px,100%)}
+form button {width:46px;height:46px;border:none}
+input {min-width:0;flex:1;border:none;font:inherit;background:none;outline:none}
+form:focus-within {border-color:#ffca3688}
+@media(max-width:500px) {
+  header button {width:39px;height:39px}
+  #controls {gap:10px}
+  #talk {padding:0 20px;height:54px}
+  #controls>button:not(#talk) {width:46px;height:46px}
+  main {margin-inline:calc(-1 * var(--pad))}
+  #caption {bottom:16px;max-width:92%}
+}
+@media(max-height:490px) and (orientation:landscape) {
+  body {padding:14px;display:block}
+  main {position:absolute;inset:6% 16%}
+  header {position:relative}
+  h1 {font-size:17px}
+  footer {position:absolute;bottom:14px;right:14px;height:auto}
+  #controls {flex-direction:column}
+  #talk {width:52px;height:52px;padding:0}
+  #talk span {position:absolute;clip-path:inset(100%)}
+  form {width:min(480px,90vw)}
+}
+@media (max-height:490px) and (orientation:landscape) {
+  #caption {font-size:14px;max-width:86%}
+}

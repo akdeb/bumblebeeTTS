@@ -37,6 +37,17 @@ mention these lines.
 Recorded lines:
 """
 
+# Second pass: the menu is matched to what Bumblebee wants to say (his draft), not to what
+# was said to him, so it offers lines for the answer rather than echoes of the question.
+REWRITE = """
+You already know what you want to say:
+"{draft}"
+Say the same thing again, keeping its meaning, but where one of the recorded lines below \
+says part of it, use that line word for word. Reply with just the new line.
+
+Recorded lines:
+"""
+
 HISTORY = 6  # recent messages sent with each turn; keeps prompts short and replies fast
 
 # Everyday lines to always offer alongside the ones matched to the moment.
@@ -76,24 +87,40 @@ def _server_up(url: str) -> bool:
         return False
 
 
-def _start_server(model: str, port: int) -> subprocess.Popen:
+def _start_server(model: str, port: int, adapter: Path | None = None,
+                  decode: float | None = None) -> subprocess.Popen:
     exe = shutil.which("mlx_lm.server") or str(Path.home() / ".local/bin/mlx_lm.server")
     if not Path(exe).exists():
         raise SystemExit("mlx_lm.server not found: install it with `uv tool install mlx-lm`")
     log = open(DATA / "llm-server.log", "w")
+    if decode is not None:
+        # Our phrase decoder runs in mlx-lm's own environment, next to the mlx_lm.server it replaces.
+        python = Path(exe).resolve().parent / "python"
+        return subprocess.Popen(
+            [str(python), str(Path(__file__).with_name("decoder.py")), "--model", model,
+             "--port", str(port), "--penalty", str(decode)]
+            + (["--adapter", str(adapter)] if adapter else []),
+            stdout=log, stderr=subprocess.STDOUT,
+        )
     return subprocess.Popen(
         [exe, "--model", model, "--port", str(port), "--max-tokens", "60",
-         "--chat-template-args", json.dumps({"enable_thinking": False})],
+         "--chat-template-args", json.dumps({"enable_thinking": False})]
+        + (["--adapter-path", str(adapter)] if adapter else []),
         stdout=log, stderr=subprocess.STDOUT,
     )
 
 
-def _ask(url: str, model: str, messages: list[dict], temperature: float = 0.8) -> str:
-    body = json.dumps({
+def _ask(url: str, model: str, messages: list[dict], temperature: float = 0.8,
+         free: bool = False) -> str:
+    """free: on the phrase decoder, write without its constraint (ignored by mlx_lm.server)."""
+    req = {
         "model": model, "messages": messages, "max_tokens": 60,
         "temperature": temperature, "top_p": 0.95,
         "chat_template_kwargs": {"enable_thinking": False},
-    }).encode()
+    }
+    if free:
+        req["phrase_penalty"] = -1
+    body = json.dumps(req).encode()
     req = urllib.request.Request(url + "/v1/chat/completions", body, {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=300) as r:
         text = json.load(r)["choices"][0]["message"]["content"]
@@ -151,8 +178,19 @@ class Ears:
         return " ".join(s.text.strip() for s in segs).strip()
 
 
-def chat(model: str = DEFAULT_MODEL, port: int = 8765, prefer: str = "speech", engine: str = "phonon",
-         static: float = 0.0, show_plan: bool = False, voice: bool = True, phrases: bool = True) -> None:
+def _reply_in_phrases(url: str, model: str, meaning, messages: list[dict]) -> str:
+    """Draft freely, then rewrite the draft using recorded lines that match its meaning."""
+    history = messages[1:][-HISTORY:]
+    draft = _ask(url, model, [{"role": "system", "content": SYSTEM}] + history, 0.7, free=True)
+    menu = [p for _, p in meaning.nearest(draft, 25)]
+    menu += [p for p in STAPLES if p not in menu]
+    system = SYSTEM + REWRITE.format(draft=draft) + "\n".join(menu)
+    return _ask(url, model, [{"role": "system", "content": system}] + history, 0.5)
+
+
+def chat(model: str = DEFAULT_MODEL, port: int = 8765, prefer: str = "speech", engine: str = "static",
+         static: float = 0.0, show_plan: bool = False, voice: bool = True, phrases: bool = False,
+         adapter: Path | None = None, decode: float | None = None) -> None:
     """phrases: offer the LLM recorded lines that match the moment in meaning, so it
     speaks in longer real phrases where they fit and plain words where they don't."""
     from .fallback import synth
@@ -166,7 +204,7 @@ def chat(model: str = DEFAULT_MODEL, port: int = 8765, prefer: str = "speech", e
     server = None
     if not _server_up(url):
         print(f"starting {model} (log: {DATA / 'llm-server.log'}) ...")
-        server = _start_server(model, port)
+        server = _start_server(model, port, adapter, decode)
         while not _server_up(url):
             if server.poll() is not None:
                 raise SystemExit(f"LLM server exited; see {DATA / 'llm-server.log'}")
@@ -206,11 +244,7 @@ def chat(model: str = DEFAULT_MODEL, port: int = 8765, prefer: str = "speech", e
             messages.append({"role": "user", "content": you})
             t0 = time.time()
             if meaning:
-                # Fresh menu each turn: the recorded lines closest in meaning to what you said.
-                menu = [p for _, p in meaning.nearest(you, 25)]
-                menu += [p for p in STAPLES if p not in menu]
-                system = {"role": "system", "content": SYSTEM + PHRASE_MENU + "\n".join(menu)}
-                reply = _ask(url, model, [system] + messages[1:][-HISTORY:], 0.7)
+                reply = _reply_in_phrases(url, model, meaning, messages)
             else:
                 reply = _ask(url, model, messages[:1] + messages[1:][-HISTORY:], 0.7)
             messages.append({"role": "assistant", "content": reply})
