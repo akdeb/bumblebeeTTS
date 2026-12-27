@@ -6,9 +6,9 @@
 
 **A voice stitched together from old radio broadcasts and songs.**
 
-<a href="https://youtu.be/UEKVJkHYtT4"><img src="docs/assets/demo.gif" width="560" alt="Bumblebee's face saying: Hey pal! Just a yellow robot with a broken voice box. But I'm here for ya!"></a>
-
 **[Talk to Bumblebee live →](https://huggingface.co/spaces/akdeb/bumblebeeTTS)** · [Watch the video](https://youtu.be/UEKVJkHYtT4)
+
+<a href="https://youtu.be/UEKVJkHYtT4"><img src="docs/assets/demo.gif" width="560" alt="Bumblebee's face saying: Hey pal! Just a yellow robot with a broken voice box. But I'm here for ya!"></a>
 
 </div>
 
