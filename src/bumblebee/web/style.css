@@ -4,7 +4,7 @@ body { margin:0; color:#f6f6f6; font:16px -apple-system,BlinkMacSystemFont,"Sego
   background:#edf1f6;
   height:100vh;height:100dvh;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;
   padding:max(env(safe-area-inset-top),var(--pad)) var(--pad) max(env(safe-area-inset-bottom),var(--pad)) }
-header,footer,#controls,button,form,h1 {display:flex;align-items:center}
+header,footer,#controls,button,form,h1,nav,nav a {display:flex;align-items:center}
 header,footer {gap:10px;z-index:1}
 h1 {color:#182230;margin:0 auto 0 0;font-size:clamp(19px,2vw,24px);font-style:italic;letter-spacing:-.9px;font-weight:800;gap:9px}
 h1 img {width:1.55em}
@@ -14,6 +14,11 @@ canvas.held {cursor:grabbing}
 footer,#controls,button {justify-content:center}
 footer {position:relative;height:58px}
 #controls {gap:14px}
+nav {position:absolute;left:0;gap:10px}
+nav a {width:44px;height:44px;justify-content:center;border-radius:32px;background:#263446e6;color:inherit;transition:background .16s}
+nav a:hover {background:#182230}
+nav a:focus-visible {outline:2px solid #182230;outline-offset:3px}
+nav svg {width:20px;height:20px;fill:currentColor;stroke:none}
 button {border:1px solid #ffffff21;height:52px;width:52px;padding:0;border-radius:32px;
   cursor:pointer;background:#263446e6;color:inherit;transition:background .16s,transform .16s;
   font:inherit;flex:none;-webkit-tap-highlight-color:transparent}
@@ -40,7 +45,9 @@ form button {width:46px;height:46px;border:none}
 input {min-width:0;flex:1;border:none;font:inherit;background:none;outline:none}
 form:focus-within {border-color:#ffca3688}
 @media(max-width:500px) {
-  header button {width:39px;height:39px}
+  header button,nav a {width:39px;height:39px}
+  nav {gap:6px}
+  footer:has(form:not([hidden])) nav {display:none}
   #controls {gap:10px}
   #talk {padding:0 20px;height:54px}
   main {margin-inline:calc(-1 * var(--pad))}
@@ -52,6 +59,7 @@ form:focus-within {border-color:#ffca3688}
   header {position:relative}
   h1 {font-size:17px}
   footer {position:absolute;bottom:14px;right:14px;height:auto}
+  nav {position:fixed;left:14px;bottom:14px}
   #controls {flex-direction:column}
   #talk {width:52px;height:52px;padding:0}
   #talk span {position:absolute;clip-path:inset(100%)}

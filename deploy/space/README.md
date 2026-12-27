@@ -20,4 +20,4 @@ short_description: Talk to a robot who speaks in old radio clips
 
 A conversational agent whose voice is stitched together from old radio broadcasts and songs. Press Start: Bumblebee says hello, then listens.
 
-[Clips](https://huggingface.co/datasets/akdeb/bumblebee-radio) · [Code](https://github.com/akdeb/bumblebeeTTS) · [Demo video](https://youtu.be/Z6zIj4WjzGg)
+[Clips](https://huggingface.co/datasets/akdeb/bumblebee-radio) · [Code](https://github.com/akdeb/bumblebeeTTS) · [Demo video](https://youtu.be/UEKVJkHYtT4)

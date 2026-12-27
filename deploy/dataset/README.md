@@ -21,7 +21,7 @@ size_categories:
 
 The voice of [bumblebeeTTS](https://huggingface.co/spaces/akdeb/bumblebeeTTS), a robot who can only talk by splicing together old radio shows and songs. It holds 646 recordings and an index of when every word is said, so any sentence can be rebuilt from real clips.
 
-**[Talk to Bumblebee](https://huggingface.co/spaces/akdeb/bumblebeeTTS)** · [Code](https://github.com/akdeb/bumblebeeTTS) · [Demo video](https://youtu.be/Z6zIj4WjzGg)
+**[Talk to Bumblebee](https://huggingface.co/spaces/akdeb/bumblebeeTTS)** · [Code](https://github.com/akdeb/bumblebeeTTS) · [Demo video](https://youtu.be/UEKVJkHYtT4)
 
 | | Recordings | Hours | Timed words | Distinct words |
 |---|---|---|---|---|
