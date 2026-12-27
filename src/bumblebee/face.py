@@ -33,7 +33,12 @@ ASSETS = {
     "/style.css": ("style.css", "text/css"),
     **{f"/{name}.js": (f"{name}.js", "text/javascript") for name in ("app", "face", "three.min")},
 }
-SAMPLE = "Hey there. Are you ready to go?"
+GREETINGS = (  # said when the visitor presses Start, so no chat model is needed
+    "Hey there, my friend. Where are we going tonight?",
+    "Hello out there! This is your old friend on the radio. How are you?",
+    "Good evening! I have been waiting for you. What do you want to talk about?",
+    "Well, hello there! I'm so glad to see you. What's your name?",
+)
 
 
 class Voice:
@@ -85,8 +90,8 @@ class Voice:
         if self.index is None:
             self.index = Index()
         seed = random.randrange(1 << 30)
-        # Radio leads on its own (25x more words); "speech" would shut songs out almost entirely.
-        clips = self.index.plan(text, random.Random(seed), prefer="any")
+        # A slight lean to songs gives a roughly even mix: radio has 25x more words and wins otherwise.
+        clips = self.index.plan(text, random.Random(seed), prefer="song", bias=0.1)
         if not clips:
             raise ValueError("No speakable words. Try another message.")
         wav = io.BytesIO()
@@ -109,7 +114,7 @@ class Voice:
         if not isinstance(text, str) or len(text) > 300:
             raise ValueError("Please use at most 300 characters.")
         if body.get("sample") is True:
-            reply = SAMPLE
+            reply = random.choice(GREETINGS)
         elif text.strip():
             reply = self.reply(text.strip(), body.get("history", []))
         else:

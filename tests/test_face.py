@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from bumblebee import chat, face
 from bumblebee.fallback import RadioWorkerError
-from bumblebee.face import ASSETS, Handler, SAMPLE, Voice
+from bumblebee.face import ASSETS, Handler, GREETINGS, Voice
 
 
 class FaceTests(unittest.TestCase):
@@ -43,8 +43,9 @@ class FaceTests(unittest.TestCase):
     def test_sample_without_llm(self):
         status, body = self.request("/turn", {"sample": True})
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(body), {"audio":"audio", "reply": SAMPLE})
-        self.voice.speak.assert_called_once_with(SAMPLE)
+        reply = json.loads(body)["reply"]
+        self.assertIn(reply, GREETINGS)
+        self.voice.speak.assert_called_once_with(reply)
 
     @patch.object(chat, "_server_up", return_value=True)
     @patch.object(chat, "_ask", return_value="Hi there")

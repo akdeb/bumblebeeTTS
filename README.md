@@ -8,7 +8,7 @@
 
 <a href="https://youtu.be/Z6zIj4WjzGg"><img src="docs/assets/demo.gif" width="560" alt="Bumblebee's face saying: Hey pal! Just a yellow robot with a broken voice box. But I'm here for ya!"></a>
 
-**[Talk to Bumblebee live →](https://huggingface.co/spaces/akdeb/bumblebee)**
+**[Talk to Bumblebee live →](https://huggingface.co/spaces/akdeb/bumblebeeTTS)**
 
 </div>
 
@@ -47,7 +47,7 @@ uv tool install mlx-lm
 uv run bee face --tts tinyvoca --open
 ```
 
-Select **Start talking** and allow microphone access, or type with the keyboard button. Drag the head to rotate it.
+Select **Start** and allow microphone access. Bumblebee says hello, then listens. Drag the head to rotate it.
 
 ## How it works
 

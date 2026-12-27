@@ -1,9 +1,9 @@
 const $ = selector => document.querySelector(selector)
-const play = $('#play'), talk = $('#talk'), keyboard = $('#keyboard'), form = $('form')
+const talk = $('#talk'), form = $('form')
 const caption = $('#caption'), message = $('#message'), sound = $('#sound'), expand = $('#expand')
 const standalone = location.protocol === 'file:'
 const historyPairs = [], bands = new Float32Array(9)
-let state = 'idle', muted = false, last = null, session = null, timer
+let state = 'idle', muted = false, session = null, timer
 let ctx, output, analyser, samples, spectrum
 let render
 try {
@@ -25,8 +25,7 @@ function status(next, text = '') {
   caption.textContent = text
   const active = next !== 'idle'
   talk.classList.toggle('active',active)
-  $('#talk span').textContent = active ? (session?.stream ? 'End chat' : 'Stop') : 'Start talking'
-  play.disabled = keyboard.disabled = active
+  $('#talk span').textContent = active ? 'Stop' : 'Start'
 }
 
 function animate(now) {
@@ -81,7 +80,9 @@ async function run(task) {
   } catch (err) {
     if (token.signal.aborted) return
     console.error(err)
-    cancel(err.name === 'NotAllowedError' ? 'Allow microphone access or type a message.' : err.message)
+    const noMic = ['NotAllowedError','NotFoundError'].includes(err.name)
+    cancel(noMic ? 'No microphone, so type to me instead.' : err.message)
+    if (noMic) toggleForm(true)
   }
 }
 
@@ -114,8 +115,6 @@ async function speak(token, recording) {
   const source = ctx.createBufferSource()
   source.buffer = recording.buffer
   source.connect(analyser)
-  last = recording
-  label(play,'Replay',true)
   status('speaking',recording.reply)
   await new Promise(resolve=>{
     const stop = ()=>source.stop()
@@ -135,10 +134,8 @@ async function turn(token, text) {
   const bytes = Uint8Array.from(atob(audio), c=>c.charCodeAt(0))
   const buffer = await ctx.decodeAudioData(bytes.buffer)
   token.signal.throwIfAborted()
-  if (text) {
-    historyPairs.push([text,reply])
-    if (historyPairs.length>3) historyPairs.shift()
-  }
+  historyPairs.push([text || 'Hello?',reply])
+  if (historyPairs.length>3) historyPairs.shift()
   await speak(token,{buffer,reply})
 }
 
@@ -201,7 +198,15 @@ async function conversation(token) {
   token.stream = stream
   token.signal.addEventListener('abort',release,{once:true})
   stream.getAudioTracks()[0].onended = ()=>cancel('Microphone disconnected.')
+  await turn(token)   // Bumblebee says hello first
   while (!token.signal.aborted) {
+    if (window.hear) {   // hosted: the browser transcribes while they talk
+      status('listening','Listening…')
+      const text = await window.hear(stream,ctx,token.signal,words=>caption.textContent=words)
+      token.signal.throwIfAborted()
+      if (text) await turn(token,text.slice(0,300))
+      continue
+    }
     const recording = await listen(token)
     token.signal.throwIfAborted()
     if (!recording) continue
@@ -215,7 +220,7 @@ function toggleForm(open) {
   form.hidden = !open
   $('#controls').hidden = open
   if (open) message.focus()
-  else keyboard.focus()
+  else talk.focus()
 }
 function requireServer() {
   if (standalone) cancel('Run “uv run bee face” and open http://127.0.0.1:8848 for live chat.')
@@ -225,7 +230,6 @@ talk.onclick = ()=> {
   if (session) cancel()
   else if (!requireServer()) run(conversation)
 }
-keyboard.onclick = ()=>{if (!requireServer()) toggleForm(true)}
 $('#close').onclick = ()=>toggleForm(false)
 form.onsubmit = e=>{
   e.preventDefault()
@@ -234,16 +238,6 @@ form.onsubmit = e=>{
   message.value=''
   toggleForm(false)
   run(token=>turn(token,text))
-}
-if (standalone) label(play,'Open a voice clip',false)
-play.onclick = ()=>{
-  if (last) run(token=>speak(token,last))
-  else if (standalone) $('#clip').click()
-  else run(token=>turn(token))
-}
-$('#clip').onchange = e=>{
-  const file=e.target.files[0]
-  if (file) run(async token=>speak(token,{buffer:await ctx.decodeAudioData(await file.arrayBuffer()),reply:''}))
 }
 sound.onclick = ()=>{
   muted = !muted

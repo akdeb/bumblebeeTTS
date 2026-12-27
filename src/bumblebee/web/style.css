@@ -43,7 +43,6 @@ form:focus-within {border-color:#ffca3688}
   header button {width:39px;height:39px}
   #controls {gap:10px}
   #talk {padding:0 20px;height:54px}
-  #controls>button:not(#talk) {width:46px;height:46px}
   main {margin-inline:calc(-1 * var(--pad))}
   #caption {bottom:16px;max-width:92%}
 }

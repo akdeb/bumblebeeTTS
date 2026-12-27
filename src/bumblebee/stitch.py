@@ -2,6 +2,7 @@
 then a single dashboard-speaker filter over everything."""
 
 import random
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import soundfile as sf
@@ -10,6 +11,7 @@ from .db import SR
 from .fallback import synth
 from .planner import Clip
 
+_readers = ThreadPoolExecutor(4)  # opening and seeking the recordings is the slow part
 TARGET_RMS = 0.09  # about -21 dBFS
 
 
@@ -80,8 +82,9 @@ def render(clips: list[Clip], seed: int | None = None, fx: bool = True, static: 
     np_rng = np.random.default_rng(seed)
     out = _static(rng, np_rng)  # tune in
     retune = False
-    for c in clips:
-        audio = synth(c.text, rng, engine) if c.kind == "tts" else _slice(c)
+    sliced = [None if c.kind == "tts" else _readers.submit(_slice, c) for c in clips]
+    for c, cut in zip(clips, sliced):
+        audio = synth(c.text, rng, engine) if c.kind == "tts" else cut.result()
         if len(audio) == 0:
             continue
         if retune:

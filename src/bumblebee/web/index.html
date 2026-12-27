@@ -27,15 +27,9 @@
   </main>
   <footer>
     <div id="controls">
-      <button id="play" title="Play a sample" aria-label="Play a sample">
-        <svg viewBox="0 0 24 24"><path class="on" d="M7 5.5q0-2 1.7-1l11 6.4q1.7 1.1 0 2.2l-11 6.4q-1.7 1-1.7-1Z" fill="currentColor" stroke="none"/><path class="off" d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg>
-      </button>
       <button id="talk">
         <svg viewBox="0 0 24 24"><g class="mic"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4"/></g><rect class="stop" x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg>
-        <span>Start talking</span>
-      </button>
-      <button id="keyboard" title="Type a message" aria-label="Type a message">
-        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8"/></svg>
+        <span>Start</span>
       </button>
     </div>
     <form hidden>
@@ -43,7 +37,6 @@
       <input id="message" aria-label="Message" maxlength="300" placeholder="Talk to Bumblebee…" autocomplete="off" required>
       <button type="submit" title="Send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
     </form>
-    <input hidden type="file" id="clip" accept="audio/*">
   </footer>
 </body>
 </html>

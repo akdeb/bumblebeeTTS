@@ -3,19 +3,15 @@ const connecting = import('https://cdn.jsdelivr.net/npm/@gradio/client@2.9.0/dis
   .then(({Client}) => Client.connect(location.origin + location.pathname))
 connecting.catch(console.error)
 
-const encode = blob => new Promise((resolve,reject)=>{
-  const reader = new FileReader()
-  reader.onload = ()=>resolve(reader.result.split(',')[1])
-  reader.onerror = ()=>reject(reader.error)
-  reader.readAsDataURL(blob)
-})
-
 window.remote = async (path, body) => {
   const client = await connecting
-  const input = body instanceof Blob ? {audio:await encode(body)} : {body}
+  const input = body ? {body} : {}
   try {
     return (await client.predict(path,input)).data[0]
   } catch (error) {
-    throw new Error(error?.message || 'Lost the signal. Try again.')
+    const why = error?.message || ''
+    throw new Error(/ZeroGPU|quota/i.test(why)
+      ? 'That’s all my free replies for today. Log in to Hugging Face and open me there for more.'
+      : why || 'Lost the signal. Try again.')
   }
 }
