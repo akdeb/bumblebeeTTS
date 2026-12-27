@@ -1,10 +1,11 @@
 """SQLite word index: every aligned word of every ingested source."""
 
+import os
 import re
 import sqlite3
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parents[2] / "data"
+DATA = Path(os.environ.get("BEE_DATA") or Path(__file__).resolve().parents[2] / "data")
 DB_PATH = DATA / "bee.db"
 AUDIO_DIR = DATA / "audio"  # normalised 24 kHz mono FLAC copies we slice from
 RAW_DIR = DATA / "raw"  # downloaded originals

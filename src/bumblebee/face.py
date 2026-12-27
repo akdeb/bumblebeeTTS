@@ -1,14 +1,19 @@
-"""Loopback-only UI for the existing conversation and radio renderer."""
+"""Browser UI for the conversation and radio renderer.
+
+`serve` is loopback-only and runs everything locally. `serve_public` is for a server:
+the chat model is a hosted API, and requests are limited per visitor and per day."""
 
 import base64
 import errno
 import io
 import json
+import os
 import random
 import threading
 import time
 import traceback
 import webbrowser
+from collections import defaultdict, deque
 from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -43,7 +48,7 @@ class Voice:
             self.worker.terminate()
             self.worker.wait(timeout=10)
 
-    def reply(self, text, history):
+    def ensure_llm(self):
         if not chat._server_up(self.url):
             if self.worker is None or self.worker.poll() is not None:
                 self.worker = chat._start_server(self.model, self.port)
@@ -52,6 +57,8 @@ class Voice:
                 if self.worker.poll() is not None or time.monotonic() > deadline:
                     raise RuntimeError("Chat model unavailable. Check data/llm-server.log.")
                 time.sleep(.4)
+
+    def messages(self, text, history):
         messages = [{"role": "system", "content": chat.SYSTEM}]
         for pair in history[-(chat.HISTORY // 2):]:
             if not isinstance(pair, list) or len(pair) != 2 or not all(isinstance(s, str) for s in pair):
@@ -59,13 +66,17 @@ class Voice:
             messages.extend({"role": role, "content": line[:500]}
                             for role, line in zip(("user", "assistant"), pair))
         messages.append({"role": "user", "content": text})
-        return chat._ask(self.url, self.model, messages[:1] + messages[1:][-chat.HISTORY:], .7)
+        return messages[:1] + messages[1:][-chat.HISTORY:]
+
+    def reply(self, text, history):
+        self.ensure_llm()
+        return chat._ask(self.url, self.model, self.messages(text, history), .7)
 
     def transcribe(self, data):
         if self.asr is None:
             from faster_whisper import WhisperModel
 
-            self.asr = WhisperModel("small.en", device="cpu", compute_type="int8")
+            self.asr = WhisperModel(os.environ.get("BEE_ASR", "small.en"), device="cpu", compute_type="int8")
         segments, _ = self.asr.transcribe(io.BytesIO(data), language="en", vad_filter=True,
                                           beam_size=1, initial_prompt="Hey Bumblebee.")
         return " ".join(s.text.strip() for s in segments).strip()
@@ -74,7 +85,8 @@ class Voice:
         if self.index is None:
             self.index = Index()
         seed = random.randrange(1 << 30)
-        clips = self.index.plan(text, random.Random(seed), prefer="speech")
+        # Radio leads on its own (25x more words); "speech" would shut songs out almost entirely.
+        clips = self.index.plan(text, random.Random(seed), prefer="any")
         if not clips:
             raise ValueError("No speakable words. Try another message.")
         wav = io.BytesIO()
@@ -103,6 +115,60 @@ class Voice:
         else:
             raise ValueError("Enter a message first.")
         return {"reply": reply, "audio": self.speak(reply)}
+
+
+class PublicVoice(Voice):
+    """Hosted chat model, so only the local audio work needs the lock."""
+
+    def __init__(self, url, key, model, engine="tinyvoca"):
+        super().__init__(model, 0, engine)
+        self.url, self.key = url, key
+        self.audio_lock = threading.Lock()
+
+    def warm(self):
+        self.speak("Hello zyzzogeton.")  # loads the index and the fallback voice
+        self.transcribe_silence()
+
+    def transcribe_silence(self):
+        wav = io.BytesIO()
+        sf.write(wav, [0.0] * SR, SR, format="WAV")
+        self.transcribe(wav.getvalue())
+
+    def reply(self, text, history):
+        return chat.ask_api(self.url, self.key, self.model, self.messages(text, history))
+
+    def transcribe(self, data):
+        with self.audio_lock:
+            return super().transcribe(data)
+
+    def speak(self, text):
+        with self.audio_lock:
+            return super().speak(text)
+
+
+class Limits:
+    """Sliding per-visitor window plus a daily total, so a busy link can't run up the API bill."""
+
+    def __init__(self, per_minute, per_day):
+        self.per_minute, self.per_day = per_minute, per_day
+        self.seen, self.day, self.count = defaultdict(deque), None, 0
+        self.lock = threading.Lock()
+
+    def refuse(self, visitor, now=None):
+        now = time.time() if now is None else now
+        with self.lock:
+            if self.day != now // 86400:
+                self.day, self.count = now // 86400, 0
+                self.seen.clear()
+            if self.count >= self.per_day:
+                return "Bumblebee is out of battery for today. Come back tomorrow!"
+            recent = self.seen[visitor]
+            while recent and recent[0] <= now - 60:
+                recent.popleft()
+            if len(recent) >= self.per_minute:
+                return "Easy, pal! Give me a minute to catch my breath."
+            recent.append(now)
+            self.count += 1
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -137,6 +203,13 @@ class Handler(BaseHTTPRequestHandler):
         name, mime = asset
         self.send_bytes(200, mime, (WEB / name).read_bytes())
 
+    def run(self, voice, recording, data):
+        # MLX startup, the shared TTS worker and the ASR model are single-user.
+        with voice.lock:
+            result = ({"text": voice.transcribe(data)} if recording
+                      else voice.turn(json.loads(data)))
+        self.send_json(200, result)
+
     def do_POST(self):
         if not self.allowed() or self.headers.get("X-Bee") != "1":
             return self.send_error(403)
@@ -149,17 +222,36 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(413, {"error": "Please try a shorter message."})
             data = self.rfile.read(size)
             voice = self.server.voice
-            # MLX startup, the shared TTS worker and the ASR model are single-user.
-            with voice.lock:
-                result = ({"text": voice.transcribe(data)} if recording
-                          else voice.turn(json.loads(data)))
-            self.send_json(200, result)
+            self.run(voice, recording, data)
         except (ValueError, UnicodeError):
             self.send_json(400, {"error": "Couldn’t read that. Try another message."})
         except (Exception, SystemExit) as exc:
             traceback.print_exc()
             detail = str(exc) if isinstance(exc, (RuntimeError, SystemExit)) else "Voice error. Check the terminal."
             self.send_json(500, {"error": detail})
+
+
+class PublicHandler(Handler):
+    timeout = 30  # drop stalled connections
+
+    def allowed(self):
+        origin = self.headers.get("Origin")
+        return origin is None or origin.partition("://")[2] == self.headers.get("Host")
+
+    def visitor(self):
+        return self.headers.get("X-Real-IP") or self.client_address[0]
+
+    def run(self, voice, recording, data):
+        refusal = self.server.limits[recording].refuse(self.visitor())
+        if refusal:
+            return self.send_json(429, {"error": refusal})
+        try:
+            self.send_json(200, {"text": voice.transcribe(data)} if recording else voice.turn(json.loads(data)))
+        except (ValueError, UnicodeError):
+            raise
+        except Exception:
+            traceback.print_exc()
+            self.send_json(502, {"error": "Lost the signal. Try that again."})
 
 
 def _face_running(port):
@@ -201,3 +293,25 @@ def serve(model, port, engine, http_port, open_browser=False):
             pass
         finally:
             http.voice.close()
+
+
+def serve_public():
+    """Settings come from the environment: see deploy/README.md."""
+    missing = [k for k in ("BEE_LLM_URL", "BEE_LLM_KEY", "BEE_LLM_MODEL") if not os.environ.get(k)]
+    if missing:
+        raise SystemExit("Set " + ", ".join(missing))
+    env = os.environ
+    voice = PublicVoice(env["BEE_LLM_URL"], env["BEE_LLM_KEY"], env["BEE_LLM_MODEL"], env.get("BEE_TTS", "tinyvoca"))
+    voice.warm()
+    port = int(env.get("PORT", 8080))
+    with ThreadingHTTPServer(("0.0.0.0", port), PublicHandler) as http:
+        http.voice = voice
+        per_minute, per_day = int(env.get("BEE_PER_MINUTE", 10)), int(env.get("BEE_PER_DAY", 1000))
+        # Indexed by "is a recording": each spoken turn is one /listen and one /turn.
+        http.limits = [Limits(per_minute, per_day), Limits(per_minute * 2, per_day * 2)]
+        print(f"Bumblebee is live on port {port}", flush=True)
+        http.serve_forever()
+
+
+if __name__ == "__main__":
+    serve_public()

@@ -86,6 +86,11 @@ async function run(task) {
 }
 
 async function post(token, path, body) {
+  if (window.remote) {
+    const result = await window.remote(path,body)
+    token.signal.throwIfAborted()
+    return result
+  }
   let response, result
   try {
     response = await fetch(path, {
@@ -95,7 +100,9 @@ async function post(token, path, body) {
     result = await response.json()
   } catch (err) {
     if (token.signal.aborted) throw err
-    throw new Error('Lost connection to Bumblebee. Open Bumblebee.command and leave Terminal running.')
+    throw new Error(['127.0.0.1','localhost'].includes(location.hostname)
+      ? 'Lost connection to Bumblebee. Open Bumblebee.command and leave Terminal running.'
+      : 'Lost connection to Bumblebee. Try again.')
   }
   if (!response.ok) throw new Error(result.error || 'Voice unavailable.')
   return result

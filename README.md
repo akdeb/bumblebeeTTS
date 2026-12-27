@@ -8,7 +8,7 @@
 
 <a href="https://youtu.be/Z6zIj4WjzGg"><img src="docs/assets/demo.gif" width="560" alt="Bumblebee's face saying: Hey pal! Just a yellow robot with a broken voice box. But I'm here for ya!"></a>
 
-[▶ Watch the demo with sound](https://youtu.be/Z6zIj4WjzGg)
+**[Talk to Bumblebee live →](https://huggingface.co/spaces/akdeb/bumblebee)**
 
 </div>
 
@@ -57,6 +57,7 @@ Select **Start talking** and allow microphone access, or type with the keyboard 
 
 ## Learn more
 
+- [Browse the live demo’s clips](https://huggingface.co/datasets/akdeb/bumblebee-radio) on Hugging Face
 - [Add radio, songs or your own music](docs/guide.md#build-a-larger-index)
 - [Change the chat model or fallback voice](docs/guide.md#try-different-models)
 - [Code layout](docs/guide.md#how-it-works) and [benchmarks](docs/guide.md#cpu-fallback-benchmarks)

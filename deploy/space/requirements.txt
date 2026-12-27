@@ -1,0 +1,11 @@
+dizione @ git+https://github.com/n4ze3m/dizione@8cd889e4de7be6bd1dd2e6891344a0729fa14dd4
+faster-whisper==1.2.1
+numpy==2.4.6
+onnxruntime==1.32.0
+pedalboard==0.9.26
+soundfile==0.14.0
+accelerate
+spaces
+torch==2.13.0
+transformers==5.27.1
+av==18.1.1

@@ -130,6 +130,16 @@ def _ask(url: str, model: str, messages: list[dict], temperature: float = 0.8,
     return " ".join(text.replace("*", "").split())
 
 
+def ask_api(url: str, key: str, model: str, messages: list[dict]) -> str:
+    """One reply from a hosted OpenAI-compatible API. url includes the version, e.g. https://host/v1"""
+    body = json.dumps({"model": model, "messages": messages, "max_tokens": 400, "temperature": 0.7}).encode()
+    req = urllib.request.Request(url.rstrip("/") + "/chat/completions", body, {
+        "Content-Type": "application/json", "Authorization": f"Bearer {key}", "User-Agent": "bumblebee"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        text = json.load(r)["choices"][0]["message"]["content"] or ""
+    return " ".join(text.split("</think>")[-1].replace("*", "").split())
+
+
 MIC_SR = 16000
 FRAME = 480  # 30 ms
 

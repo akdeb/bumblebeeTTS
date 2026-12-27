@@ -195,12 +195,13 @@ function createFace(canvas) {
     }
     function tri(a,b,c) {
       if(bend) {
-        for(const [u,v,w] of [[a,b,c],[b,c,a],[c,a,b]]) {
-          if((u[0]-v[0])**2+(u[1]-v[1])**2>26**2) {
-            const mid=u.map((n,i)=>(n+v[i])*.5)
-            tri(u,mid,w);tri(mid,v,w)
-            return
-          }
+        // Always split the longest edge. Splitting any long edge shreds plates into millions of slivers.
+        const span=([u,v])=>(u[0]-v[0])**2+(u[1]-v[1])**2
+        const [u,v,w]=[[a,b,c],[b,c,a],[c,a,b]].reduce((m,e)=>span(e)>span(m) ? e : m)
+        if(span([u,v])>26**2) {
+          const mid=u.map((n,i)=>(n+v[i])*.5)
+          tri(u,mid,w);tri(mid,v,w)
+          return
         }
       }
       emit(a);emit(b);emit(c)

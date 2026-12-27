@@ -5,7 +5,7 @@ import random
 from collections import defaultdict
 from dataclasses import dataclass
 
-from .db import connect, normalize
+from .db import DATA, connect, normalize
 
 MAX_PHRASE = 8
 MAX_GAP = 0.30  # words further apart than this aren't one spoken phrase
@@ -33,7 +33,8 @@ class Clip:
 class Index:
     def __init__(self):
         con = connect()
-        self.audio = dict(con.execute("SELECT id, audio FROM sources"))
+        # absolute paths pass through; a packed index stores them relative to DATA
+        self.audio = {i: str(DATA / a) for i, a in con.execute("SELECT id, audio FROM sources") if a}
         self.title = dict(con.execute("SELECT id, coalesce(title, origin) FROM sources"))
         self.kind = dict(con.execute("SELECT id, coalesce(kind, 'speech') FROM sources"))
         rows = con.execute(
